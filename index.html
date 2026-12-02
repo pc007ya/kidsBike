@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#f8f7f3">
 <title>kidsBike｜兒童車設計室</title>
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20261202-kit">
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -15,8 +15,8 @@
 </div></header>
 <main>
 <div class="shelf-title"><div><p class="eyebrow"><b></b>KIDS BICYCLE STUDIO</p><h1>兒童車設計室</h1></div><p class="shelf-count">03 款車型 <span>／</span> 16 吋</p></div>
-<div class="model-strip"><span id="active-model"></span><span id="active-detail"></span><button id="jump-model" type="button">切換車型</button></div>
-<nav id="steps" class="steps" aria-label="配置步驟"></nav>
+<div class="model-strip"><span id="active-model"></span><span id="active-detail"></span><a id="jump-model" href="#models">切換車型 ↓</a></div>
+<nav class="model-nav model-selector" id="models" aria-label="切換參考車型"></nav><nav id="steps" class="steps" aria-label="配置步驟"></nav>
 <section class="workbench" aria-label="3D 展示與配置">
  <section id="stage" class="stage" aria-label="自行車展示">
   <div id="viewport" aria-label="可旋轉的兒童自行車 3D 模型" tabindex="0"></div>
@@ -28,16 +28,18 @@
   <div class="hero"><p class="eyebrow" id="model-brand"></p><h2 id="model-name"></h2><p class="sub" id="model-summary"></p></div>
   <dl id="stats" class="stats"></dl>
   <div class="editor">
-   <div id="panel-model" data-panel="model"><div class="section-line"><h3>選擇車型</h3></div><nav class="model-nav" id="models" aria-label="切換參考車型"></nav></div>
+   <div id="panel-model" data-panel="model"><div class="section-line"><h3>這台車的特徵</h3></div><ul id="model-features" class="feature-list"></ul></div>
    <div id="panel-paint" data-panel="paint" hidden>
    <div class="section-line"><h3>車身配色</h3><button class="link" id="reset-config" type="button">恢復預設</button></div>
    <div id="palette"></div>
    </div>
    <div id="panel-options" data-panel="options" hidden><div class="section-line"><h3>貼標與配件</h3></div>
-   <label class="option label-row" for="decal"><span>車架貼標</span><select id="decal"><option value="stripe">疾風條紋</option><option value="star">小星星</option><option value="bolt">閃電</option><option value="custom">自訂文字</option><option value="none">不貼標</option></select></label>
+   <div class="option-header"><h4>車架貼標</h4><span id="selected-mark"></span></div>
+   <div id="decals" class="option-grid mark-grid" role="group" aria-label="選擇車架貼標"></div>
    <label class="custom-label" id="custom-label" for="custom" hidden><span>貼標文字（最多 12 字）</span><input id="custom" type="text" maxlength="12" autocomplete="off" placeholder="例如：我的第一台車"></label>
    <label class="option"><span>輔助輪 <small>左右成對</small></span><input id="training" type="checkbox" role="switch"><i class="switch" aria-hidden="true"></i></label>
-   <label class="option"><span>鈴鐺</span><input id="bell" type="checkbox" role="switch"><i class="switch" aria-hidden="true"></i></label>
+   <div class="option-header bell-head"><h4>鈴鐺</h4><button id="bell-closeup" class="link" type="button" disabled>看鈴鐺特寫</button></div>
+   <div id="bells" class="option-grid bell-grid" role="group" aria-label="選擇鈴鐺"></div>
    </div>
    <div id="panel-review" data-panel="review" hidden><div class="section-line"><h3>我的配置</h3></div><dl id="config-summary" class="config-summary"></dl>
    <button id="share" class="share" type="button">複製配置連結 <span aria-hidden="true">↗</span></button>
@@ -49,6 +51,6 @@
 <section class="references" id="references"><div class="section-line"><h2>原廠車型參考</h2><span>3 款公開規格</span></div><div id="source-list" class="source-list"></div></section>
 <footer><strong>kidsBike <b>/</b> 兒童車設計室</strong><span>獨立外觀配置示意。非原廠出品，未驗證製造、裝配或騎乘安全。</span></footer>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=20261202-kit"></script>
 </body>
 </html>

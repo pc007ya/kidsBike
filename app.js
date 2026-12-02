@@ -1,22 +1,28 @@
-import {models,colors,fields,decals} from './models.js';
+import {models,colors,fields} from './models.js?v=20261202-kit';
+import {marks,bells,decalOptions,bellOptions,svgMark,svgBell} from './options.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[c]);
 const params=new URLSearchParams(location.search);
 const hasModel=s=>Object.hasOwn(models,s);
 let id=hasModel(params.get('bike'))?params.get('bike'):'trek';
 const key='kidsbike:config:1';
+const bellKey=value=>value===true||value==='1'?'brass':value===false||value==='0'?'none':value;
+const markName=k=>k==='none'?'不貼標':k==='custom'?'自訂文字':marks[k][0];
+const bellName=k=>k==='none'?'不裝鈴鐺':bells[k].name;
 let cached={};try{cached=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
 function validConfig(model,raw={}){
  const d={...models[model].defaults,custom:''};
  for(const field of Object.keys(fields))if(/^#[0-9a-f]{6}$/i.test(raw[field]||''))d[field]=raw[field].toLowerCase();
- if(decals.includes(raw.decal))d.decal=raw.decal;
- for(const f of ['training','bell'])if(typeof raw[f]==='boolean')d[f]=raw[f];
+ if(decalOptions.includes(raw.decal))d.decal=raw.decal;
+ if(typeof raw.training==='boolean')d.training=raw.training;
+ if(bellOptions.includes(bellKey(raw.bell)))d.bell=bellKey(raw.bell);
  if(typeof raw.custom==='string')d.custom=raw.custom.slice(0,12);
  return d;
 }
 const fromParams={};for(const f of Object.keys(fields))if(params.has(f))fromParams[f]='#'+params.get(f);
 for(const f of ['decal','custom'])if(params.has(f))fromParams[f]=params.get(f);
-for(const f of ['training','bell'])if(['0','1'].includes(params.get(f)))fromParams[f]=params.get(f)==='1';
+if(['0','1'].includes(params.get('training')))fromParams.training=params.get('training')==='1';
+if(params.has('bell'))fromParams.bell=bellKey(params.get('bell'));
 let cfg=validConfig(id,{...(cached[id]||{}),...fromParams}),studio,step=0;
 const steps=[['model','車型'],['paint','車身配色'],['options','貼標與配件'],['review','配置總覽']];
 const svg=p=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
@@ -29,7 +35,17 @@ const icons={
 function iconButton(a){const [label,path]=icons[a];return '<button type="button" data-view="'+a+'" title="'+label+'" aria-label="'+label+'" '+(a==='spin'?'aria-pressed="false"':'')+'>'+svg(path)+'</button>'}
 $('#camera').innerHTML=['spin','side','minus','plus','home'].map(iconButton).join('');
 $('#expand').innerHTML=svg(icons.expand[1]);
-$('#models').innerHTML=Object.entries(models).map(([k,m])=>'<button class="model" type="button" data-model="'+k+'" aria-pressed="false"><i style="--dot:'+m.defaults.frame+'"></i><span><strong>'+m.brand+'</strong><small>'+m.name+'</small></span></button>').join('');
+$('#models').innerHTML=Object.entries(models).map(([k,m])=>'<button class="model" type="button" data-model="'+k+'" aria-pressed="false"><img src="./assets/models/'+k+'.webp" alt=""><span><strong>'+m.brand+'</strong><small>'+m.name+'</small></span></button>').join('');
+function choice(key,type,name,art){
+ return '<button type="button" class="option-card" data-'+type+'="'+key+'" aria-pressed="false" aria-label="'+name+'"><span class="option-art">'+art+'</span><span>'+name+'</span></button>';
+}
+$('#decals').innerHTML=decalOptions.map(k=>choice(k,'decal',markName(k),svgMark(k)||(k==='custom'?'<b>Aa</b>':'<b>∅</b>'))).join('');
+$('#bells').innerHTML=bellOptions.map(k=>choice(k,'bell',bellName(k),svgBell(k))).join('');
+const features={
+ trek:['後段低跨上管，前叉與車架同色','前後手煞、全長鏈罩','座墊後端整合提把'],
+ specialized:['低位接合上管、BMX 加強橫桿','粗胎與後倒踩煞車','環形齒盤護罩、五幅輔助輪心'],
+ giant:['低跨上管、黑色剛性前叉','前後 V 煞與龍頭護墊','長形鏤空鏈罩與圓盤式輔助輪']
+};
 $('#steps').innerHTML='<span id="step-count"></span>'+steps.map(([key,label],i)=>'<button type="button" data-step="'+i+'" aria-controls="panel-'+key+'">'+label+'</button>').join('');
 function setStep(value){
  step=Math.min(steps.length-1,Math.max(0,value));
@@ -52,7 +68,7 @@ function urlFor(full=false){
  const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('bike',id);
  if(full){
   for(const f of Object.keys(fields))u.searchParams.set(f,cfg[f].slice(1));
-  for(const f of ['training','bell'])u.searchParams.set(f,cfg[f]?'1':'0');
+  u.searchParams.set('training',cfg.training?'1':'0');u.searchParams.set('bell',cfg.bell);
   u.searchParams.set('decal',cfg.decal);
   if(cfg.decal==='custom'&&cfg.custom)u.searchParams.set('custom',cfg.custom);
  }
@@ -66,14 +82,17 @@ function persist(){
 function sync(){
  document.querySelectorAll('[data-field]').forEach(b=>b.setAttribute('aria-pressed',String(cfg[b.dataset.field]===b.dataset.color)));
  document.querySelectorAll('[data-picker]').forEach(el=>el.value=cfg[el.dataset.picker]);
- for(const f of ['training','bell'])$('#'+f).checked=cfg[f];
- $('#decal').value=cfg.decal;$('#custom-label').hidden=cfg.decal!=='custom';$('#custom').value=cfg.custom;
+ $('#training').checked=cfg.training;
+ for(const group of ['decal','bell'])document.querySelectorAll('[data-'+group+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[group]===cfg[group])));
+ $('#selected-mark').textContent=markName(cfg.decal);
+ $('#bell-closeup').disabled=cfg.bell==='none'||!studio;
+ $('#custom-label').hidden=cfg.decal!=='custom';$('#custom').value=cfg.custom;
  summary();
  studio?.configure(cfg);
 }
 function summary(){
  const entries=Object.entries(fields).map(([f,label])=>[label,'<i style="--sw:'+cfg[f]+'"></i>'+esc(colors[f].find(([,c])=>c===cfg[f])?.[0]||cfg[f].toUpperCase())]);
- entries.push(['車架貼標',esc(cfg.decal==='custom'?(cfg.custom||'kidsBike'):$('#decal').selectedOptions[0].textContent)],['輔助輪',cfg.training?'已安裝':'未安裝'],['鈴鐺',cfg.bell?'已安裝':'未安裝']);
+ entries.push(['車架貼標',esc(cfg.decal==='custom'?(cfg.custom||'kidsBike'):markName(cfg.decal))],['輔助輪',cfg.training?'已安裝':'未安裝'],['鈴鐺',bellName(cfg.bell)]);
  $('#config-summary').innerHTML=entries.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
 }
 function select(id0,save){
@@ -81,11 +100,14 @@ function select(id0,save){
  $('#stage').dataset.bike=id;
  $('#active-model').textContent=m.brand+' '+m.name;$('#active-detail').textContent='16 吋 · '+m.wb+' mm 軸距';
  document.querySelectorAll('[data-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===id)));
+ $('#model-features').innerHTML=features[id].map(f=>'<li>'+f+'</li>').join('');
  $('#model-brand').textContent=m.brand.toUpperCase()+' · 車型參考';
  $('#model-name').textContent=m.name;$('#model-summary').textContent=m.note;
  $('#stats').innerHTML=[['輪徑','16 吋'],['原廠軸距',m.wb+' mm'],['傳動','單速']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
  $('#share-status').textContent='';
- studio?.select(m);
+ studio?.select(m,id);
+ $('[data-view=spin]').setAttribute('aria-pressed','false');
+ $('#bell-closeup').textContent='看鈴鐺特寫';
  sync();
 }
 function set(f,v){
@@ -94,8 +116,10 @@ function set(f,v){
 $('#models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(!b||b.dataset.model===id)return;cached[id]={...cfg};select(b.dataset.model,true)});
 $('#palette').addEventListener('click',e=>{const b=e.target.closest('[data-field]');if(b)set(b.dataset.field,b.dataset.color)});
 $('#palette').addEventListener('input',e=>{if(e.target.dataset.picker)set(e.target.dataset.picker,e.target.value)});
-for(const f of ['training','bell'])$('#'+f).addEventListener('change',e=>set(f,e.target.checked));
-$('#decal').addEventListener('change',e=>{set('decal',e.target.value);if(e.target.value==='custom')$('#custom').focus();});
+$('#training').addEventListener('change',e=>set('training',e.target.checked));
+$('#decals').addEventListener('click',e=>{const b=e.target.closest('[data-decal]');if(!b)return;set('decal',b.dataset.decal);if(b.dataset.decal==='custom')$('#custom').focus({preventScroll:true});});
+$('#bells').addEventListener('click',e=>{const b=e.target.closest('[data-bell]');if(!b)return;set('bell',b.dataset.bell);if(cfg.bell==='none'&&studio?.detail){studio.view('home');$('#bell-closeup').textContent='看鈴鐺特寫';}});
+$('#bell-closeup').addEventListener('click',()=>{if(!studio||cfg.bell==='none')return;studio.view(studio.detail?'home':'bell');$('#bell-closeup').textContent=studio.detail?'回整車':'看鈴鐺特寫';$('[data-view=spin]').setAttribute('aria-pressed','false');if(studio.detail&&matchMedia('(max-width:760px)').matches)$('#stage').scrollIntoView({block:'start'});});
 $('#custom').addEventListener('input',e=>{cfg.custom=e.target.value.slice(0,12);summary();studio?.configure(cfg);persist();});
 $('#reset-config').addEventListener('click',()=>{cfg=validConfig(id);sync();persist()});
 $('#share').addEventListener('click',async()=>{
@@ -114,7 +138,7 @@ $('#camera').addEventListener('click',e=>{
  const b=e.target.closest('[data-view]');if(!b||!studio)return;
  if(b.dataset.view==='spin')b.setAttribute('aria-pressed',String(studio.spin()));
  else studio.view(b.dataset.view);
- if(b.dataset.view==='home'||b.dataset.view==='side')$('[data-view=spin]').setAttribute('aria-pressed','false');
+ if(b.dataset.view==='home'||b.dataset.view==='side'){ $('[data-view=spin]').setAttribute('aria-pressed','false');$('#bell-closeup').textContent='看鈴鐺特寫';}
 });
 $('#viewport').addEventListener('keydown',e=>{
  const k={ArrowLeft:'left',ArrowRight:'right','+':'plus','-':'minus',Home:'home'}[e.key];
@@ -122,7 +146,7 @@ $('#viewport').addEventListener('keydown',e=>{
 });
 select(id,false);
 try{
- const {createStudio}=await import('./viewer.js');
+ const {createStudio}=await import('./viewer.js?v=20261202-kit');
  studio=createStudio($('#viewport'));
  select(id,false);
  $('#view-status').textContent='3D 實車比例示意';

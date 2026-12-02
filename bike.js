@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {bells,marks} from './options.js';
+import {referencePoints} from './geometry.js';
 const V=(x,y,z=0)=>new T.Vector3(x,y,z);
 const rad=x=>x*Math.PI/180;
 const mix=(a,b,k)=>a+(b-a)*k;
@@ -47,27 +49,23 @@ export function buildBike(d){
  const frame=mat('#d45243',.31,.31),grip=mat('#353035',.78,.02),saddle=mat('#393237',.62,.02),pedal=mat('#3b3b40',.61,.05);
  const rubber=mat(0x1b1d20,.88,.02),tread=mat(0x25282a,.87,.02),alloy=mat(0xb7bec4,.29,.77),dark=mat(0x252a30,.54,.30),fork=d.style.forkPaint?frame:dark,
        shadow=mat(0x444a4e,.4,.53),guard=mat(0x292d31,.55,.18),amber=mat(0xed9c37,.33,.24), gold=mat(0xf6c664,.26,.63);
- const R=d.rim+d.width/2;
- const rear=V(-d.wb/2,R),front=V(d.wb/2,R);
- const bb=V(rear.x+Math.sqrt(d.cs*d.cs-d.drop*d.drop),R-d.drop);
- const sj=bb.clone().add(V(-Math.cos(rad(d.sta))*d.st,Math.sin(rad(d.sta))*d.st));
- const hu=bb.clone().add(V(d.reach,d.stack));
- const headAxis=V(-Math.cos(rad(d.hta)),Math.sin(rad(d.hta)));
- const hl=hu.clone().addScaledVector(headAxis,-d.ht);
- const crown=hl.clone().addScaledVector(headAxis,-16);
+ const R=d.axleY;
+ const dims=referencePoints(d);
+ const {rear,front,bb,sj,hu,hl,crown,headAxis}=Object.fromEntries(Object.entries(dims).map(([k,v])=>[k,V(...v)]));
  function wheel(p,rearWheel){
   const a=d.width/2, h=d.rim;
   profileWheel(root,rubber,p,[[h,-15],[h+5,-a*.72],[h+12,-a*.96],[R-10,-a],[R-4,-a*.81],[R,-a*.53],[R,0],[R,a*.53],[R-4,a*.81],[R-10,a],[h+12,a*.96],[h+5,a*.72],[h,15],[h,-15]]);
-  profileWheel(root,d.brake?alloy:dark,p,[[h-13,-12],[h-3,-15],[h+1,-14],[h+1,14],[h-3,15],[h-13,12],[h-13,-12]]);
+  profileWheel(root,d.style.guard===2?dark:alloy,p,[[h-13,-12],[h-3,-15],[h+1,-14],[h+1,14],[h-3,15],[h-13,12],[h-13,-12]]);
   for(const z of [-1,1]) profileWheel(root,tread,p,[[R-4,z*a*.75],[R-3,z*a*.76],[R-2.4,z*a*.73],[R-4,z*a*.75]]);
   // Low-profile, alternating shoulder blocks; no faceted tire silhouette.
-  const g=new T.BoxGeometry(4.6,2.4,d.width*.21);
+  const g=new T.BoxGeometry(d.style.guard===2?6.3:4.6,d.style.guard===2?3.1:1.7,d.width*.21);
   const blocks=new T.InstancedMesh(g,tread,128),o=new T.Object3D();
   for(let i=0;i<128;i++){let a0=2*Math.PI*Math.floor(i/2)/64+(i%2)*.035;
    o.position.set(p.x+(R-1.05)*Math.cos(a0),p.y+(R-1.05)*Math.sin(a0),(i%2?1:-1)*a*.60);
    o.rotation.z=a0-Math.PI/2;o.updateMatrix();blocks.setMatrixAt(i,o.matrix);
   }
   root.add(blocks);
+  for(const z of [-1,1])profileWheel(root,shadow,p,[[h-5,z*15.1],[h-4,z*15.55],[h-3,z*15.25],[h-5,z*15.1]],80);
   const W=rearWheel?55:49;
   const q=z=>V(p.x,p.y,z);
   cyl(root,alloy,q(-W-9),q(W+9),4.8);
@@ -85,13 +83,16 @@ export function buildBike(d){
  wheel(rear,true);wheel(front,false);
  // Actual tube junctions, wheel axle spacing, steerer and rear stays.
  pipe(root,frame,[bb,bb.clone().lerp(sj,.4),sj],16.3,15.5);
- pipe(root,frame,[bb,bb.clone().lerp(hl,.33).add(V(6,-4)),bb.clone().lerp(hl,.68).add(V(0,-10)),hl.clone().addScaledVector(headAxis,10)],
-  [24,18],[18,19]);
+ const downPoints=[bb,bb.clone().lerp(hl,.32).add(V(d.style.guard===3?4:0,-3)),bb.clone().lerp(hl,.71).add(V(0,-3)),hl.clone().addScaledVector(headAxis,10)];
+ const downCurve=new T.CatmullRomCurve3(downPoints),downSide=d.style.guard===2?[18,17.1]:[20,18.8];
+ pipe(root,frame,downPoints,d.style.down,downSide);
  const [sl,hshift,y1,y2]=d.style.top, topRear=sj.clone().add(V(3,sl)),topFront=hu.clone().addScaledVector(headAxis,-18);
  const topA=topRear.clone().lerp(topFront,.36).add(V(hshift,y1)),topB=topRear.clone().lerp(topFront,.74).add(V(0,y2));
  pipe(root,frame,[topRear,topA,topB,topFront],[15,18],[14.5,17.3]);
  cyl(root,frame,hl,hu,18,19);
- ball(root,frame,bb,23,23,23);
+ cyl(root,frame,bb.clone().add(V(0,0,-33)),bb.clone().add(V(0,0,33)),21,21,24);
+ cyl(root,shadow,bb.clone().add(V(0,0,-36)),bb.clone().add(V(0,0,-33)),16,18,22);
+ cyl(root,shadow,bb.clone().add(V(0,0,33)),bb.clone().add(V(0,0,36)),18,16,22);
  const brakeStays={rear:{},front:{}};
  for(const z of [-1,1]){
   const r=rear.clone().add(V(0,0,z*55)),f=front.clone().add(V(0,0,z*50));
@@ -99,7 +100,7 @@ export function buildBike(d){
   const stays=[sj.clone().add(V(-3,-7,z*11)),sj.clone().lerp(rear,.51).add(V(-2,4,z*40)),r.clone().add(V(4,4))];
   brakeStays.rear[z]=new T.CatmullRomCurve3(stays);
   pipe(root,frame,stays,[9.8,7.6],[8,7]);
-  ball(root,frame,r,12,13,5);
+  cyl(root,frame,r.clone().add(V(0,0,-5)),r.clone().add(V(0,0,5)),12,12,24);
   const blade=[crown.clone().add(V(0,1,z*18)),crown.clone().lerp(f,.27).add(V(-5,2,z*17)),crown.clone().lerp(f,.68).add(V(-5,-2,z*9)),f];
   brakeStays.front[z]=new T.CatmullRomCurve3(blade);
   pipe(root,fork,blade,[d.style.forkBlade*.64,7.5],[12,7.5]);
@@ -108,12 +109,19 @@ export function buildBike(d){
  cyl(root,dark,hl,crown,13.2);
  cyl(root,dark,hu,hu.clone().addScaledVector(headAxis,10),19.4,16.5);
  const stem=d.brand==='Giant'?40:d.brand==='Specialized'?37:38;
- const hb=hu.clone().addScaledVector(headAxis,d.brake?69:53).add(V(stem,7));
- pipe(root,dark,[hu,hu.clone().addScaledVector(headAxis,d.brake?69:53),hb],10.5,11);
- ball(root,dark,hb,15,13,17);
+ const stemTop=hu.clone().addScaledVector(headAxis,d.style.pad?55:42);
+ const hb=stemTop.clone().add(V(stem,7));
+ cyl(root,shadow,hu,stemTop,10.7,10.7,24);
+ cyl(root,dark,stemTop,hb,12.5,13.5,20);
+ cyl(root,dark,hb.clone().add(V(0,0,-20)),hb.clone().add(V(0,0,20)),14,14,24);
+ for(const v of [-1,1]){
+   const b0=hb.clone().add(V(12,v*6,0));cyl(root,alloy,b0,b0.clone().add(V(2,0)),2.1,2.1,6);
+ }
+ if(d.style.pad){const collar=stemTop.clone().lerp(hb,.47);cyl(root,guard,collar.clone().add(V(0,0,-31)),collar.clone().add(V(0,0,31)),16,16,28);}
+
  const grips=[],bars=[];
  for(const side of [-1,1]){
-  const end=hb.clone().add(V(-21,d.rise,side*d.bar/2)), start=end.clone().add(V(16,-4,-side*90));
+  const end=hb.clone().add(V(d.style.spider?-30:-19,d.rise,side*d.bar/2)), start=end.clone().add(V(14,-4,-side*90));
   const bar=[hb,hb.clone().add(V(0,2,side*48)),hb.clone().add(V(0,d.rise*.44,side*87)),start,end];
   bars.push(new T.CatmullRomCurve3(bar));pipe(root,dark,bar,9.6);
   const gripStart=end.clone().lerp(start,.95);
@@ -127,11 +135,32 @@ export function buildBike(d){
   cyl(root,dark,bars[0].getPoint(.53),bars[1].getPoint(.53),6.4);
  }
  const bell=new T.Group();bell.name='bell';root.add(bell);
- const bp=grips[1].start.clone().add(V(0,17,-12));
- cyl(bell,dark,bp.clone().add(V(0,-17)),bp,12,16);
- ball(bell,gold,bp,23,16,23);ball(bell,alloy,bp.clone().add(V(0,15)),4,2,4);
- cyl(bell,dark,bp.clone().add(V(-14,-3,4)),bp.clone().add(V(-26,-5,10)),3.2);
- ball(bell,dark,bp.clone().add(V(-26,-5,10)),5,5,5);
+ const bellAnchor=grips[1].start.clone().add(V(2,-.5,-19));
+ const bp=bellAnchor.clone().add(V(0,12));
+ const bc=document.createElement('canvas');bc.width=bc.height=128;
+ const bellTexture=new T.CanvasTexture(bc);bellTexture.colorSpace=T.SRGBColorSpace;
+ const bellStamp=new T.MeshBasicMaterial({map:bellTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+ const bellShell=mat('#cf9b4c',.31,.58);
+ let bellLook='';
+ function installBell(k){
+  if(bellLook===k)return;
+  bellLook=k;bell.visible=k!=='none';
+  for(const child of [...bell.children]){child.geometry.dispose();bell.remove(child);}
+  const spec=bells[k];if(!spec)return;
+  bellShell.color.set(spec.color);bellShell.roughness=['cap','hex'].includes(spec.shape)?.5:.28;
+  bellShell.metalness=['dome','cap','hex','ring'].includes(spec.shape)?.62:.35;
+  cyl(bell,dark,bellAnchor.clone().add(V(0,0,-7)),bellAnchor.clone().add(V(0,0,8)),13.4,13.4,24);
+  cyl(bell,dark,bp.clone().add(V(0,-6)),bp.clone().add(V(0,.6)),17,18,32);
+  cyl(bell,alloy,bp.clone().add(V(0,-7)),bp.clone().add(V(0,-4)),14.6,14.6,32);
+  const shape=spec.profile.slice();shape.unshift([0,0]);
+  add(bell,new T.LatheGeometry(shape.map(([r,y])=>new T.Vector2(r,y)),spec.shape==='hex'?6:40),bellShell,bp);
+  pipe(bell,shadow,[bp.clone().add(V(-10,-5,7)),bp.clone().add(V(-19,-5,12)),bp.clone().add(V(-26,0,17))],2.8);
+  ball(bell,dark,bp.clone().add(V(-26,1,17)),5.8,4.5,5);
+  const markColor=k==='silver'||k==='sun'?'#302f34':'#fff7e7';
+  const c=bc.getContext('2d');c.clearRect(0,0,128,128);c.save();c.scale(128/24,128/24);c.fillStyle=markColor;c.fill(new Path2D(marks[spec.mark][1]),'evenodd');c.restore();bellTexture.needsUpdate=true;
+  const stamp=add(bell,new T.PlaneGeometry(13,13),bellStamp,bp.clone().add(V(0,spec.profile.at(-1)[1]+.48)));stamp.rotation.x=-Math.PI/2;
+  if(spec.shape==='spire'){const band=add(bell,new T.TorusGeometry(15.5,1.15,10,32),alloy,bp.clone().add(V(0,13)));band.rotation.x=Math.PI/2;}
+ }
  const seatAngle=V(-Math.cos(rad(d.sta)),Math.sin(rad(d.sta))), seatPos=sj.clone().addScaledVector(seatAngle,104);
  cyl(root,shadow,sj,seatPos,12);
  cyl(root,dark,sj.clone().addScaledVector(seatAngle,-4),sj.clone().addScaledVector(seatAngle,15),18,17);
@@ -139,7 +168,9 @@ export function buildBike(d){
  shape.moveTo(-90,0);shape.bezierCurveTo(-91,w*.82,-65,w,-41,w);shape.bezierCurveTo(-15,w,16,22,48,20);
  shape.bezierCurveTo(78,19,83,16,86,0);shape.bezierCurveTo(83,-16,78,-19,48,-20);
  shape.bezierCurveTo(16,-22,-15,-w,-41,-w);shape.bezierCurveTo(-65,-w,-91,-w*.82,-90,0);
- const o=extrude(root,saddle,shape,9,6,seatPos.clone().add(V(-2,10)));o.rotation.x=-Math.PI/2;
+ const o=extrude(root,saddle,shape,d.style.spider?13:9,6,seatPos.clone().add(V(-2,10)));o.rotation.x=-Math.PI/2;
+ const shell=extrude(root,dark,shape,3,3,seatPos.clone().add(V(-2,6)));shell.rotation.x=-Math.PI/2;
+ if(d.style.saddleHandle)pipe(root,dark,[seatPos.clone().add(V(-71,10,-42)),seatPos.clone().add(V(-94,1,-31)),seatPos.clone().add(V(-100,0,0)),seatPos.clone().add(V(-94,1,31)),seatPos.clone().add(V(-71,10,42))],6.7);
  for(const side of [-1,1])pipe(root,shadow,[seatPos.clone().add(V(-53,5,side*25)),seatPos.clone().add(V(-18,-3,side*19)),seatPos.clone().add(V(42,4,side*16))],3.6);
  cyl(root,shadow,bb.clone().add(V(0,0,-74)),bb.clone().add(V(0,0,81)),9.5);
  for(const s of [1,-1]){
@@ -166,18 +197,36 @@ export function buildBike(d){
  chainOutline(chain,45,29);
  const hole=new T.Path();chainOutline(hole,40,24);chain.holes.push(hole);
  extrude(root,shadow,chain,3,.4,V(0,0,59));
- const gc=new T.Shape(), px=bb.x,py=bb.y,qx=rear.x,qy=rear.y, off=d.style.guard===2?5:0;
- gc.moveTo(px+55,py+22);gc.bezierCurveTo(px+42,py+61,px-5,py+61,px-49,py+50);
- gc.lineTo(qx+10,qy+37+off);gc.quadraticCurveTo(qx-35,qy+40+off,qx-34,qy+2);
- gc.quadraticCurveTo(qx-33,qy-22,qx+7,qy-26);
- gc.lineTo(px-48,py-46);gc.bezierCurveTo(px-21,py-59,px+51,py-60,px+55,py+22);
- extrude(root,guard,gc,11,4,V(0,0,64));
- const gc2=new T.Shape();
- gc2.moveTo(qx-11,qy+16);gc2.quadraticCurveTo(qx+58,qy+18,qx+127,qy+28);
- gc2.quadraticCurveTo(px+35,py+43,px+36,py+10);gc2.quadraticCurveTo(px+14,py-11,px-57,py-5);
- gc2.lineTo(qx-3,qy-6);gc2.quadraticCurveTo(qx-21,qy-2,qx-11,qy+16);
- extrude(root,d.style.guard===3?frame:shadow,gc2,1.4,2,V(0,0,76));
- for(const p of [bb.clone().add(V(-31,33)),rear.clone().add(V(2,7))])cyl(root,alloy,V(p.x,p.y,76),V(p.x,p.y,80),3,3,12);
+ const gc=new T.Shape(), px=bb.x,py=bb.y,qx=rear.x,qy=rear.y;
+ if(d.style.guard===1){
+   gc.moveTo(px+56,py);gc.bezierCurveTo(px+55,py+45,px+22,py+62,px-6,py+60);
+   gc.lineTo(qx+3,qy+42);gc.quadraticCurveTo(qx-38,qy+36,qx-38,qy+1);
+   gc.quadraticCurveTo(qx-38,qy-27,qx-5,qy-35);gc.lineTo(px-14,py-58);
+   gc.quadraticCurveTo(px+54,py-60,px+56,py);gc.closePath();
+   const slot=new T.Path();
+   slot.moveTo(qx+39,qy+17);slot.lineTo(px-58,py+32);slot.quadraticCurveTo(px-45,py+30,px-51,py+17);
+   slot.lineTo(px-57,py-25);slot.lineTo(qx+37,qy-14);slot.quadraticCurveTo(qx+27,qy,qx+39,qy+17);slot.closePath();gc.holes.push(slot);
+   extrude(root,guard,gc,12,3,V(0,0,65));
+ }else if(d.style.guard===2){
+   gc.moveTo(px+55,py+15);gc.quadraticCurveTo(px+44,py+65,px-26,py+54);
+   gc.lineTo(qx+7,qy+38);gc.quadraticCurveTo(qx-31,qy+35,qx-29,qy+10);
+   gc.lineTo(qx+23,qy-2);gc.lineTo(px-47,py+4);gc.quadraticCurveTo(px-19,py-17,px+55,py+15);gc.closePath();
+   extrude(root,guard,gc,11,3,V(0,0,65));
+   const cover=ellipsePath(px,py,52,50);extrude(root,guard,cover,13,3,V(0,0,67));
+   profileWheel(root,frame,V(px,py,82),[[44,0],[50,0],[50,2.4],[44,2.4],[44,0]],60);
+   cyl(root,shadow,V(px,py,79),V(px,py,83),33,33,32);
+ }else{
+   gc.moveTo(px+56,py+6);gc.bezierCurveTo(px+56,py+53,px+19,py+57,px-11,py+58);
+   gc.lineTo(qx-6,qy+38);gc.quadraticCurveTo(qx-38,qy+31,qx-36,qy);
+   gc.quadraticCurveTo(qx-34,qy-28,qx+5,qy-34);
+   gc.lineTo(px-12,py-49);gc.quadraticCurveTo(px+54,py-56,px+56,py+6);
+   const slot=new T.Path();
+   slot.moveTo(qx+27,qy+9);slot.lineTo(px-58,py+22);slot.quadraticCurveTo(px-40,py+17,px-53,py+6);
+   slot.lineTo(qx+28,qy-10);slot.quadraticCurveTo(qx+12,qy-5,qx+27,qy+9);slot.closePath();gc.holes.push(slot);
+   extrude(root,guard,gc,12,3.5,V(0,0,66));
+   cyl(root,shadow,V(px,py,79),V(px,py,83),33,33,36);
+ }
+ for(const v of [V(px,py,84),V(qx,qy+7,80)])cyl(root,alloy,v,v.clone().add(V(0,0,2.5)),3,3,6);
  if(d.brake){
   const cable=mat(0x242628,.65,.08);
   function vBrake(p,fwd){
@@ -210,23 +259,30 @@ export function buildBike(d){
   pipe(training,d.style.guard===3?alloy:dark,[a,a.clone().add(V(0,-42,s*35)),wt.clone().add(V(4,45,-s*30)),wt.clone().add(V(0,0,-s*12))],8,7);
   cyl(training,alloy,wt.clone().add(V(0,0,-s*20)),wt.clone().add(V(0,0,s*20)),5.6);
   profileWheel(training,rubber,wt,[[36,-13],[48,-13],[52,-8],[52,8],[48,13],[36,13],[36,-13]],40);
-  for(const z of [-1,1])cyl(training,d.style.guard===3?shadow:guard,wt.clone().add(V(0,0,z*7)),wt.clone().add(V(0,0,z*12)),37);
+  for(const z of [-1,1])cyl(training,d.style.guard===3?shadow:guard,wt.clone().add(V(0,0,z*7)),wt.clone().add(V(0,0,z*12)),d.style.spider?26:38);
+  if(d.style.spider)for(let j=0;j<5;j++){const al=j*Math.PI*.4;const out=wt.clone().add(V(35*Math.cos(al),35*Math.sin(al),s*11));pipe(training,dark,[wt.clone().add(V(0,0,s*11)),out],4.6);}
+
   cyl(training,alloy,wt.clone().add(V(0,0,-16)),wt.clone().add(V(0,0,16)),8,8,6);
  }
  const decalMesh=[];
- const c=bb.clone().lerp(hl,.54).add(V(4,-3));
- const slope=Math.atan2(hl.y-bb.y,hl.x-bb.x);
- const canv=document.createElement('canvas');canv.width=768;canv.height=152;
+ const canv=document.createElement('canvas');canv.width=768;canv.height=144;
  const map=new T.CanvasTexture(canv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
- const decalMat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
- for(const s of [-1,1]){
-  const mark=add(root,new T.PlaneGeometry(156,30),decalMat,c.clone().add(V(0,0,s*19.3)));
-  mark.rotation.order='ZYX';mark.rotation.z=slope;mark.rotation.y=s<0?Math.PI:0;decalMesh.push(mark);
+ const decalMat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,side:T.DoubleSide});
+ for(const sign of [-1,1]){
+  const n=35,h=12, pos=[],uv=[],idx=[];
+  for(let j=0;j<=n;j++)for(let i=0;i<=h;i++){
+    const u=j/n,v=i/h,t=.20+.59*u,theta=(v-.5)*1.55,p=downCurve.getPoint(t),vert=V(0,0,1).cross(downCurve.getTangent(t)).normalize();
+    p.addScaledVector(vert,Math.sin(theta)*(mix(...d.style.down,t)+.62)).add(V(0,0,sign*Math.cos(theta)*(mix(...downSide,t)+.75)));
+    pos.push(...p);uv.push(sign>0?u:1-u,v);
+    if(i<h&&j<n){const a=j*(h+1)+i,b=a+h+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  decalMesh.push(add(root,g,decalMat));
  }
  let key='';
  function configure(cfg){
   for(const [m,k] of [[frame,'frame'],[grip,'grip'],[saddle,'saddle'],[pedal,'pedal']])m.color.set(cfg[k]);
-  bell.visible=cfg.bell;training.visible=cfg.training;
+  installBell(cfg.bell);training.visible=cfg.training;
   const code=[cfg.decal,cfg.custom,cfg.frame].join('|');
   if(key!==code){key=code;
    const ctx=canv.getContext('2d');
@@ -235,15 +291,15 @@ export function buildBike(d){
    ctx.fillStyle=l>.42?'#322c2a':'#fff5dd';
    ctx.font=cfg.decal==='custom'?'bold 57px system-ui, sans-serif':'900 italic 94px system-ui, sans-serif';
    ctx.textAlign='center';ctx.textBaseline='middle';
-   if(cfg.decal==='stripe'){
-    for(let i=0;i<3;i++){let x=117+i*37;ctx.beginPath();ctx.moveTo(x,40);ctx.lineTo(x+29,40);ctx.lineTo(x+3,113);ctx.lineTo(x-26,113);ctx.fill();}
-    ctx.fillText('RIDE',460,80);
-   }else if(cfg.decal==='star'||cfg.decal==='bolt'){
-    ctx.fillText(cfg.decal==='star'?'✦  ★  ✦':'ϟ   ϟ   ϟ',384,80);
-   }else if(cfg.decal==='custom'){ctx.fillText(cfg.custom.trim()||'kidsBike',384,79,728);}
+   if(marks[cfg.decal]){
+    const graphic=new Path2D(marks[cfg.decal][1]);
+    for(const [x,z] of [[159,3.2],[325,5.2],[545,3.2]]){
+      ctx.save();ctx.translate(x,72-12*z);ctx.scale(z,z);ctx.fill(graphic,'evenodd');ctx.restore();
+    }
+   }else if(cfg.decal==='custom'){ctx.fillText(cfg.custom.trim()||'kidsBike',384,76,728);}
    map.needsUpdate=true;
   }
   for(const mesh of decalMesh)mesh.visible=cfg.decal!=='none';
  }
- return {root,configure,geometry:{front,rear,bb,headTop:hu,headBottom:hl},parts:{frame,grip,saddle,pedal,training,bell,decalMesh}};
+ return {root,configure,geometry:{front,rear,bb,headTop:hu,headBottom:hl,bell:bp},extras:[bellStamp,bellShell,bellTexture],parts:{frame,grip,saddle,pedal,training,bell,decalMesh}};
 }

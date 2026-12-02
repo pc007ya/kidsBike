@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from './assets/vendor/OrbitControls.js';
-import { buildBike } from './bike.js';
+import { buildBike } from './bike.js?v=20261202-kit';
 export function createStudio(host){
  const scene=new T.Scene();
  const camera=new T.PerspectiveCamera(31,1,15,10000);
@@ -30,9 +30,9 @@ export function createStudio(host){
  controls.enablePan=false;controls.minPolarAngle=.51;controls.maxPolarAngle=Math.PI/2-.002;
  controls.autoRotateSpeed=1;controls.enableDamping=false;controls.rotateSpeed=.74;
  controls.enableZoom=true; controls.zoomSpeed=.82;
- let bike, distance=2000, pending=0;
+ let bike, distance=2000, pending=0, active='',detail=false;
  const dir=new T.Vector3(.68,.28,1).normalize();
- function draw(){renderer.render(scene,camera);}
+ function draw(){renderer.render(scene,camera);host.dataset.renderedModel=active;host.dataset.view=detail?'bell':'bike';}
  function frame(){
   pending=0;
   if(controls.autoRotate){controls.update();if(!pending)pending=requestAnimationFrame(frame);}
@@ -41,7 +41,8 @@ export function createStudio(host){
  function invalidate(){if(!pending)pending=requestAnimationFrame(frame);}
  controls.addEventListener('change',invalidate);
  function setCamera(v,scale=1){
-  controls.target.set(0,307,0);
+  detail=false;camera.zoom=1;camera.updateProjectionMatrix();
+  controls.target.set(0,340,0);
   camera.position.copy(controls.target).addScaledVector(v,distance*scale);
   controls.update();invalidate();
  }
@@ -50,7 +51,7 @@ export function createStudio(host){
   const prior=distance, ratio=width/height;
   camera.aspect=ratio;camera.updateProjectionMatrix();
   renderer.setSize(width,height,false);
-  const dim=Math.max(877,1310/ratio);
+  const dim=Math.max(945,1370/ratio);
   distance=dim/2/Math.tan(T.MathUtils.degToRad(camera.fov*.5));
   controls.minDistance=distance*.58;controls.maxDistance=distance*2;
   const q=camera.position.clone().sub(controls.target).normalize();
@@ -68,13 +69,23 @@ export function createStudio(host){
   geometries.forEach(g=>g.dispose());materials.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});
  }
  return {
-  select(spec){
-   if(bike){scene.remove(bike.root);dispose(bike.root);}
-   bike=buildBike(spec);scene.add(bike.root);a.position.x=bike.geometry.rear.x;b.position.x=bike.geometry.front.x;invalidate();
+  get detail(){return detail;},
+  select(spec,id){
+   const replacement=buildBike(spec);
+   if(bike){scene.remove(bike.root);dispose(bike.root);bike.extras.forEach(x=>x.dispose());}
+   bike=replacement;active=id;
+   scene.add(bike.root);a.position.x=bike.geometry.rear.x;b.position.x=bike.geometry.front.x;
+   controls.autoRotate=false;setCamera(dir);invalidate();
   },
   configure(cfg){bike?.configure(cfg);invalidate();},
   spin(){controls.autoRotate=!controls.autoRotate;invalidate();return controls.autoRotate;},
   view(action){
+   if(action==='bell'&&bike){
+    controls.autoRotate=false;detail=true;
+    controls.target.copy(bike.geometry.bell).add(new T.Vector3(0,6,0));
+    camera.position.copy(controls.target).addScaledVector(new T.Vector3(.62,.70,1).normalize(),distance);
+    camera.zoom=6;camera.updateProjectionMatrix();controls.update();invalidate();return;
+   }
    if(action==='home'||action==='side'){
     controls.autoRotate=false;
     setCamera(action==='home'?dir:new T.Vector3(0,.007,1).normalize(),action==='side'?1.16:1);return;

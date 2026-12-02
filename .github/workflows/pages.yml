@@ -22,7 +22,7 @@ jobs:
       - name: Prepare static files
         run: |
           mkdir -p _site
-          cp -r index.html style.css app.js bike.js models.js viewer.js assets .nojekyll _site/
+          cp -r index.html style.css app.js bike.js models.js geometry.js options.js viewer.js assets .nojekyll _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
